@@ -32,7 +32,7 @@ def script(rel):
     return '<script>\n' + text + '\n</script>'
 
 def build():
-    license_text = '\n\n'.join(read(f) for f in ('LICENSE','assets/Pinyon-OFL.txt','assets/Montserrat-OFL.txt'))
+    license_text = read('LICENSE') + '\n' + '\n\n'.join(read(f) for f in ('NOTICE','assets/Pinyon-OFL.txt','assets/Montserrat-OFL.txt'))
     notice = '<!--\n' + license_text.replace('--', '–') + '\n-->\n'
     viewer = read('viewer/template.html').replace('<link rel="stylesheet" href="style.css">', '<style>\n'+read('viewer/style.css')+'\n</style>')
     viewer = re.sub(r'<script src="([a-z]+\.js)"></script>', lambda m:script('viewer/'+m[1]), viewer)
