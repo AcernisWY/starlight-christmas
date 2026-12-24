@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f5fb">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; frame-src 'self' blob: data:; base-uri 'none'; form-action 'none'">
+<title>星光圣诞 · 贺卡编辑器</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%233852ac' width='32' height='32' rx='8'/%3E%3Cpath fill='white' d='M16 2Q16 16 30 16Q16 16 16 30Q16 16 2 16Q16 16 16 2Z'/%3E%3C/svg%3E">
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<!--__ICONS__-->
+<header class="top">
+ <div class="logo"><svg aria-hidden="true" class="mark" viewBox="0 0 44 44"><defs><linearGradient id="blue" x2=".7" y2="1"><stop stop-color="#698eff"/><stop offset="1" stop-color="#2544ad"/></linearGradient></defs>
+ <rect width="44" height="44" rx="13" fill="url(#blue)"/>
+ <path d="M20 5Q21 22 37 23Q21 24 20 40Q19 24 3 23Q19 22 20 5Z" fill="#fff"/>
+ <path d="M32 4Q32 11 39 11Q32 11 32 18Q32 11 25 11Q32 11 32 4Z" fill="#ffe4a1"/><circle cx="10" cy="12" r="1.5" fill="white"/></svg>
+ <div><strong>星光圣诞</strong><small>STARLIGHT STUDIO</small></div></div>
+ <div class="project"><label for="name">作品名称</label><input id="name" aria-label="作品名称" maxlength="28" autocomplete="off" spellcheck="false" value="我的圣诞夜"><svg><use href="#i-pen"/></svg></div>
+ <div class="actions">
+  <button id="import" title="打开草稿或成品网页" aria-label="打开作品"><svg><use href="#i-folder"/></svg><span>打开作品</span></button>
+  <button id="save" class="outline" title="将可编辑的草稿保存为文件" aria-label="保存草稿"><svg><use href="#i-save"/></svg><span>保存草稿</span></button>
+  <button class="primary" id="send"><svg><use href="#i-send"/></svg>导出分享</button>
+ </div>
+</header>
+<main class="workspace">
+ <section class="preview" aria-label="实时预览">
+  <div class="previewbar">
+   <div class="live"><b></b>实时预览</div>
+   <div class="seg" aria-label="预览尺寸">
+    <button id="desktop" aria-pressed="true" title="电脑预览" aria-label="电脑预览"><svg><use href="#i-desktop"/></svg></button>
+    <button id="phone" aria-pressed="false" title="手机预览" aria-label="手机预览"><svg><use href="#i-phone"/></svg></button>
+   </div>
+   <div class="viewactions"><button id="redo" title="重新播放" aria-label="重新播放"><svg><use href="#i-refresh"/></svg></button>
+   <button id="expand" title="大屏预览" aria-label="大屏预览"><svg><use href="#i-expand"/></svg></button></div>
+  </div>
+  <div class="canvas" id="canvas"><div id="screen"><iframe id="stage" title="圣诞树预览" allow="fullscreen" allowfullscreen></iframe></div></div>
+  <div class="previewfoot"><span><svg><use href="#i-mouse"/></svg><span id="verb">拖动旋转圣诞树，轻点展开照片</span></span><span id="status" role="status"></span></div>
+ </section>
+ <section class="panel" aria-label="编辑内容">
+  <div class="tabs"><button id="mediaTab" aria-pressed="true" aria-controls="mediaPanel"><svg><use href="#i-image"/></svg>照片与视频</button>
+  <button id="cardTab" aria-pressed="false" aria-controls="cardPanel"><svg><use href="#i-mail"/></svg>贺卡与文案</button></div>
+  <div class="panelbody">
+   <section id="mediaPanel">
+    <div class="caption"><h2>树上的影像</h2><span id="total"></span><button id="clear" class="link">清空</button></div>
+    <div id="grid" aria-label="素材列表"></div>
+    <div class="tools" aria-label="选中素材的操作">
+     <button id="replace"><svg><use href="#i-replace"/></svg>替换</button>
+     <button id="rotate"><svg><use href="#i-rotate"/></svg>旋转</button>
+     <button id="earlier" title="向前移动"><svg><use href="#i-left"/></svg>前移</button>
+     <button id="later" title="向后移动"><svg><use href="#i-right"/></svg>后移</button>
+     <button id="remove"><svg><use href="#i-delete"/></svg>删除</button>
+    </div>
+    <button class="drop" id="add">
+      <span class="round"><svg><use href="#i-upload"/></svg></span>
+      <strong id="addLabel">选择照片或视频</strong>
+      <small id="addNote">支持多选，也可以拖到这里</small>
+    </button>
+    <p id="formats" class="muted">每项最多 30 MB，支持常见图片、MP4 和 WebM。</p>
+    <div class="notice" id="demoNote"><svg><use href="#i-stars"/></svg><div><strong>正在使用示例插画</strong><p>添加自己的照片时，示例会一起移除。也可以选中一张，单独替换。</p></div></div>
+    <div class="notice" id="localNote" hidden><svg><use href="#i-shield"/></svg><div><strong>只在本机处理</strong><p>素材不会上传。拖动缩略图可以排序，成品会保留完整画面。</p></div></div>
+   </section>
+   <section id="cardPanel" hidden>
+    <div class="caption"><h2>写一张贺卡</h2><button id="viewCard" class="link"><svg><use href="#i-eye"/></svg>预览贺卡</button></div>
+    <label class="compact-name">作品名称<input id="compactName" maxlength="28" autocomplete="off"></label>
+    <div class="fieldrow"><label>首页短句<input id="intro" maxlength="20" placeholder="首页标题下的一句话"></label><label>年份<input type="number" id="year" min="1900" max="2199" step="1" inputmode="numeric"></label></div>
+    <label>贺卡标题<input id="heading" maxlength="32" placeholder="Merry Christmas"></label>
+    <label>祝福正文 <span class="count" id="chars"></span><textarea rows="3" id="message" maxlength="240" placeholder="写下想说的话，支持换行"></textarea></label>
+    <label>落款或最后一句<input id="sign" maxlength="40" placeholder="圣诞快乐"></label>
+    <div class="timer">
+     <label class="switch"><svg><use href="#i-clock"/></svg>倒计时<input type="checkbox" id="timer"><i></i></label>
+     <div id="timerFields" hidden>
+      <label>目标时间 <small>北京时间 UTC+8</small><input type="datetime-local" id="when" min="2000-01-01T00:00" max="2199-12-31T23:59"></label>
+      <div class="fieldrow equal"><label>倒计时文案<input id="label" maxlength="16"></label><label>到时文案<input id="end" maxlength="16"></label></div>
+      <p id="past" class="muted" hidden>时间已到，贺卡将显示到时文案和全零数字。</p>
+     </div>
+    </div>
+   </section>
+  </div>
+  <div class="panelfoot"><button class="link" id="reset"><svg><use href="#i-refresh"/></svg>恢复示例</button><button class="link" id="help"><svg><use href="#i-help"/></svg>使用说明</button></div>
+ </section>
+</main>
+<input type="file" id="picker" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,video/mp4,video/webm,.mp4,.webm" multiple hidden>
+<input type="file" id="openFile" accept=".json,.html,.htm,application/json,text/html" hidden>
+<dialog id="export" aria-labelledby="exportTitle">
+ <button class="close" aria-label="关闭"><svg><use href="#i-x"/></svg></button>
+ <div class="seal"><svg><use href="#i-send"/></svg></div>
+ <h2 id="exportTitle">把圣诞树送出去</h2>
+ <p class="description">下载成品，把这一个文件发给对方就好。</p>
+ <div class="file"><svg><use href="#i-file"/></svg><div><strong id="fileName"></strong><small id="fileSize"></small></div></div>
+ <button class="primary big" id="download"><svg><use href="#i-download"/></svg>下载成品网页</button>
+ <button class="outline big" id="share" hidden><svg><use href="#i-send"/></svg>通过系统分享</button>
+ <p class="sendNote" id="sendNote">收件人保存文件后，用浏览器打开。部分聊天应用的预览无法播放动画。</p>
+ <details><summary>发布网站或交给别人继续编辑</summary>
+ <p>下载网站包，解压后将 index.html 放到静态网站即可分享链接。对方也能用此编辑器打开成品继续修改。</p>
+ <button id="zip" class="outline"><svg><use href="#i-folder"/></svg>下载网站包 ZIP</button>
+ <p>发布后，任何能访问网站的人都可查看和提取照片、视频与文字。请确认你有权公开这些内容。</p>
+ </details>
+ </dialog>
+<dialog id="guide" aria-labelledby="guideTitle">
+ <button class="close" aria-label="关闭"><svg><use href="#i-x"/></svg></button>
+ <h2 id="guideTitle">从编辑到分享</h2>
+ <ol><li><b>换上自己的影像</b><p>一次可添加多张照片或视频，最多 16 项。点选缩略图可以旋转照片、替换或调整顺序。只写贺卡也可以。</p></li>
+ <li><b>编辑祝福</b><p>在「贺卡与文案」中修改首页、祝福和倒计时，点「预览贺卡」查看效果。</p></li>
+ <li><b>保存或继续编辑</b><p>「保存草稿」下载可编辑的 JSON 文件。用「打开作品」导入草稿或本编辑器生成的 HTML。浏览器临时保存仅供本机恢复。</p></li>
+ <li><b>发给对方</b><p>选择「导出分享」下载单个 HTML，对方用浏览器打开即可，不需要安装编辑器。分享前请确认素材范围，视频保留原声和文件元数据。</p></li></ol>
+ <p class="muted">所有编辑都在浏览器内进行。使用共用电脑时，完成后点「恢复示例」清除本地草稿。</p>
+ <button class="primary big closeGuide">知道了</button>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirmTitle"><h2 id="confirmTitle"></h2><p id="confirmText"></p><div class="dialogactions"><button class="outline" id="cancel">取消</button><button class="primary" id="accept">继续</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+<div id="working" hidden><div><i></i><span id="workingText">正在准备</span></div></div>
+<script type="application/json" id="resources">__STAR_RESOURCES__</script>
+<!--__CODE__-->
+</body>
+</html>
