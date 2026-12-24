@@ -104,8 +104,8 @@ uniform vec2 orbit;
 uniform vec2 source;
 uniform vec2 turn;
 uniform float progress, clock, pixelRatio;
-varying vec3 rgb;
-varying float kind,alpha;
+varying mediump vec3 rgb;
+varying mediump float kind,alpha;
 void main(){
   float x=pos.x*turn.x+pos.z*turn.y;
   float z=pos.z*turn.x-pos.x*turn.y;
@@ -147,9 +147,8 @@ void main(){
 }`;
 const fragmentShader=`
 precision mediump float;
-varying vec3 rgb;
-varying float kind;
-varying float alpha;
+varying mediump vec3 rgb;
+varying mediump float kind,alpha;
 void main(){
  vec2 uv=abs(gl_PointCoord*2.-1.);
  float r=dot(uv,uv);
@@ -164,18 +163,23 @@ void main(){
  }
  gl_FragColor=vec4(rgb*alpha*strength,alpha*strength);
 }`;
-function makeTree(canvas){
+function makeTree(canvas,onCanvasChange=()=>{}){
  const data=constellation();
+ // A constrained browser can refuse an additional canvas altogether.
+ // Leave the ornaments, photos and all controls usable in that case.
+ function software(surface){
+   try{return makeFlatTree(surface,data)}catch{return ()=>{}}
+ }
  let gl;
  try{gl=canvas.getContext("webgl",{alpha:true,antialias:false,depth:false,stencil:false,premultipliedAlpha:true})}catch(e){}
- if(!gl)return makeFlatTree(canvas,data);
+ if(!gl)return software(canvas);
  function compile(type,src){
    const shader=gl.createShader(type);
    gl.shaderSource(shader,src);gl.compileShader(shader);
    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
    return shader;
  }
- let program,loc={};
+ let program,loc={},firstDraw=true,backup=null,flat=null;
  function init(){
    program=gl.createProgram();
    gl.attachShader(program,compile(gl.VERTEX_SHADER,vertexShader));
@@ -190,11 +194,37 @@ function makeTree(canvas){
    });
    for(const name of ["bounds","tree","orbit","turn","clock","pixelRatio","progress","source"])loc[name]=gl.getUniformLocation(program,name);
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+   if(gl.getError()!==gl.NO_ERROR)throw Error("WebGL initialization failed");
+   firstDraw=true;
  }
- init();
- canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
- canvas.addEventListener('webglcontextrestored',init);
- return (s,p,time,origin,rotation)=>{
+ // Once WebGL has claimed a canvas, getContext("2d") on that same canvas
+ // cannot succeed. Keep its original ID, position, and backing dimensions.
+ function fallBack(){
+   if(flat)return;
+   backup=canvas.cloneNode(false);
+   flat=software(backup);
+   canvas.replaceWith(backup);
+   onCanvasChange(backup);
+ }
+ canvas.addEventListener("webglcontextlost",event=>{
+   event.preventDefault();
+   fallBack();
+ });
+ canvas.addEventListener("webglcontextrestored",()=>{
+   try{
+     // The fallback may have been resized while the device was suspended.
+     if(backup){canvas.width=backup.width;canvas.height=backup.height}
+     init();
+   }catch{fallBack();return}
+   if(backup){
+     backup.replaceWith(canvas);
+     backup.width=backup.height=0;
+     backup=flat=null;
+   }
+   onCanvasChange(canvas);
+ });
+ try{init()}catch{fallBack()}
+ function draw(s,p,time,origin,rotation){
    gl.viewport(0,0,canvas.width,canvas.height);
    gl.clear(gl.COLOR_BUFFER_BIT);
    gl.uniform2f(loc.bounds,s.w,s.h);
@@ -206,12 +236,23 @@ function makeTree(canvas){
    gl.uniform1f(loc.progress,p);
    gl.uniform1f(loc.clock,time);
    gl.drawArrays(gl.POINTS,0,data.length/16);
+   if(firstDraw){
+     firstDraw=false;
+     if(gl.getError()!==gl.NO_ERROR)throw Error("WebGL drawing failed");
+   }
+ }
+ return (s,p,time,origin,rotation)=>{
+   if(!flat){
+     try{return draw(s,p,time,origin,rotation)}catch{fallBack()}
+   }
+   flat(s,p,time,origin,rotation);
  };
 }
 
 // Software path uses a stratified selection of the same 3D points.
 function makeFlatTree(canvas,data){
  const ctx=canvas.getContext('2d'),sprites=[],draw=[];
+ if(!ctx)return ()=>{};
  for(const color of ["#b8d6ff","#ffffff","#ffe096"]){
    for(const halo of [false,true]){
      const spr=document.createElement("canvas");spr.width=spr.height=32;

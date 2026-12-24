@@ -1,7 +1,8 @@
 "use strict";
 // This module receives data only. Imported project HTML is never executed.
 (() => {
-  const project = JSON.parse(document.getElementById("starlight-project").textContent);
+  const project = JSON.parse(document.getElementById("starlight-project").textContent)
+    || window.frameElement.previewProject;
   window.cardData = project;
   const el = selector => document.querySelector(selector);
   function text(selector, value) {

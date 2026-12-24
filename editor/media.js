@@ -6,13 +6,14 @@
   const PHOTO_LIMIT = 2200;
   const THUMB_LIMIT = 480;
   const photoError = "图片无法解码，请尝试导出为 JPG 或 PNG 后重新选择。";
+  const heifError = "无法读取这张 HEIC/HEIF 照片，请用支持该格式的新版 Safari 打开，或先将照片转为 JPEG。";
   const movieError = "视频无法解码，请尝试使用 H.264 编码的 MP4 文件。";
 
   // Check bytes, not just extensions. Exclude documents such as SVG and HTML.
   async function identify(file) {
     if (!(file instanceof Blob) || !file.size) throw new Error("文件为空，请重新选择。");
     if (file.size > MAX_BYTES) throw new Error("单个文件不能超过 30 MB，请先压缩。");
-    const head = new Uint8Array(await file.slice(0, 80).arrayBuffer());
+    const head = new Uint8Array(await file.slice(0, 256).arrayBuffer());
     const tag = (offset, length = 4) => String.fromCharCode(...head.subarray(offset, offset + length));
     if (tag(0, 3) === "\xff\xd8\xff") return "image/jpeg";
     if (tag(0, 8) === "\x89PNG\r\n\x1a\n") return "image/png";
@@ -21,11 +22,18 @@
     if (tag(0) === "\x1a\x45\xdf\xa3" && tag(4, 76).includes("webm")) return "video/webm";
     if (tag(4) === "ftyp") {
       const major = tag(8);
-      if (/^avi[fs]$/.test(major) || tag(16, 64).includes("avif")) return "image/avif";
+      // The generic HEIF brand mif1 may also appear in an AVIF file.
+      // Check the codec-specific brands first, only within the ftyp box.
+      const brands = [major];
+      const end = Math.min(head.length, new DataView(head.buffer).getUint32(0));
+      for (let i = 16; i + 4 <= end; i += 4) brands.push(tag(i));
+      if (brands.some(b => b === "avif" || b === "avis")) return "image/avif";
+      if (brands.some(b => /^(heic|heix|hevc|hevx|heim|heis|hevm|hevs)$/.test(b))) return "image/heic";
+      if (brands.some(b => b === "mif1" || b === "msf1")) return "image/heif";
       if (/^(isom|iso\d|mp4[12]|avc1|M4V |dash|MSNV|cmf[cs]|mp71)$/i.test(major) ||
-          /(?:isom|mp4[12])/.test(tag(16, 64))) return "video/mp4";
+          brands.some(b => /^(isom|mp4[12])$/.test(b))) return "video/mp4";
     }
-    throw new Error("请选择 JPG、PNG、WebP、AVIF、GIF 图片或 MP4、WebM 视频。");
+    throw new Error("请选择 JPG、PNG、WebP、AVIF、GIF、HEIC/HEIF 图片或 MP4、WebM 视频。");
   }
 
   function asDataURL(blob) {
@@ -43,8 +51,21 @@
     });
   }
 
-  // Drawing pixels strips the original photo metadata. Unsupported WebP encoders
-  // return PNG, in which case use a paper-coloured matte under transparent pixels.
+  // Some browsers decode WebP but silently encode PNG. Probe once at 1 × 1.
+  let webpSupport;
+  function supportsWebP() {
+    if (!webpSupport) {
+      const probe = document.createElement("canvas");
+      probe.width = probe.height = 1;
+      webpSupport = canvasBlob(probe, "image/webp")
+        .then(blob => blob.type === "image/webp", () => false)
+        .finally(() => { probe.width = probe.height = 0; });
+    }
+    return webpSupport;
+  }
+
+  // Drawing pixels strips the original photo metadata. JPEG uses a
+  // paper-coloured matte under transparent pixels.
   async function render(source, w, h, edge, turn = false) {
     const scale = Math.min(1, edge / Math.max(w, h));
     const width = Math.max(1, Math.round(w * scale));
@@ -59,7 +80,7 @@
       if (turn) ctx.setTransform(0, 1, -1, 0, height, 0);
       ctx.drawImage(source, 0, 0, width, height);
       const quality = edge === THUMB_LIMIT ? 0.87 : 0.92;
-      let blob = await canvasBlob(canvas, "image/webp", quality).catch(() => null);
+      let blob = await supportsWebP() ? await canvasBlob(canvas, "image/webp", quality).catch(() => null) : null;
       if (blob?.type !== "image/webp") {
         ctx.globalCompositeOperation = "destination-over";
         ctx.fillStyle = "#faf8f1";
@@ -90,14 +111,14 @@
     });
   }
 
-  async function readPhoto(url, turn = false) {
+  async function readPhoto(url, turn = false, failure = photoError) {
     // The browser applies EXIF orientation to both intrinsic size and drawImage.
     // A detached image drawn into canvas uses the initial frame of an animation.
     const img = new Image();
     try {
-      await waitFor(img, ["load"], () => { img.src = url; }, photoError);
+      await waitFor(img, ["load"], () => { img.src = url; }, failure);
       const w = img.naturalWidth, h = img.naturalHeight;
-      if (!w || !h) throw new Error(photoError);
+      if (!w || !h) throw new Error(failure);
       if (w * h > MAX_PIXELS) throw new Error("图片超过 6400 万像素，请缩小后再导入。");
       const full = await render(img, w, h, PHOTO_LIMIT, turn);
       const thumb = await render(img, w, h, THUMB_LIMIT, turn);
@@ -166,7 +187,8 @@
       const mime = await identify(file);
       const local = file.slice(0, file.size, mime);
       url = URL.createObjectURL(local);
-      return await (mime.startsWith("video/") ? readMovie(url, local) : readPhoto(url));
+      if (mime.startsWith("video/")) return await readMovie(url, local);
+      return await readPhoto(url, false, mime.startsWith("image/hei") ? heifError : photoError);
     } catch (error) {
       if (error instanceof DOMException) throw new Error("素材读取失败，请检查文件并重新选择。");
       throw error;

@@ -1,6 +1,13 @@
 "use strict";
 const StarProject = (() => {
-  const resources = JSON.parse(document.querySelector("#resources").textContent);
+  const samples = JSON.parse(document.querySelector("#samples").textContent);
+  let resources;
+  function attachViewer(){
+    const node=document.getElementById("resources");
+    resources=JSON.parse(node.textContent);
+    node.remove();
+    document.dispatchEvent(new Event("viewerready"));
+  }
   const limits = {name:28, year:4, intro:20, heading:32, message:240, sign:40, when:16, label:16, end:16};
   const MiB = 1024 * 1024;
   const kind = "starlight-christmas";
@@ -12,7 +19,7 @@ const StarProject = (() => {
   };
   function example(){
     return {kind,version:1,letter:{...initial},demo:true,
-      items:resources.demo.map(item=>({...item,small:item.large}))};
+      items:samples.map(item=>({...item,small:item.large}))};
   }
 
   function checkSize(items){
@@ -48,7 +55,7 @@ const StarProject = (() => {
       return item;
     });
     checkSize(items);
-    const demo=!!raw.demo&&items.length===resources.demo.length&&items.every((it,i)=>it.large===resources.demo[i].large);
+    const demo=!!raw.demo&&items.length===samples.length&&items.every((it,i)=>it.large===samples[i].large);
     return {kind,version:1,letter,items,demo};
   }
 
@@ -85,6 +92,9 @@ const StarProject = (() => {
     }catch(e){if(e instanceof SyntaxError)invalid();throw e}
   }
   function html(project){
+    // Same-origin previews read a snapshot from the frame. Only the exported
+    // file needs to serialize all the photos and videos into the document.
+    if(!project)return resources.viewer.replace("__STAR_PROJECT__","null");
     // Prevent any part of an author's text from terminating the JSON element.
     const data=JSON.stringify(project).replace(/</g,"\\u003C").replace(/>/g,"\\u003E").replace(/&/g,"\\u0026");
     return resources.viewer.replace("__STAR_PROJECT__",()=>data);
@@ -122,5 +132,5 @@ const StarProject = (() => {
       tx.onerror=tx.onabort=()=>reject(tx.error);
     });
   }
-  return {example,html,read,draft,website,checkSize,limits};
+  return {attachViewer,example,html,read,draft,website,checkSize,limits};
 })();

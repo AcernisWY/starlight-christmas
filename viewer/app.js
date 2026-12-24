@@ -3,13 +3,27 @@
 const files=window.cardData.items;
 const motion=matchMedia("(prefers-reduced-motion: reduce)");
 let reduced=motion.matches;
-const world=$("#world"),dust=$("#dust"),hit=$("#tree"),gather=$("#gather"),rotator=$("#rotation"),
+const world=$("#world"),hit=$("#tree"),gather=$("#gather"),rotator=$("#rotation"),
   viewer=$("#viewer"),wish=$("#wish"),lights=$("#lights"),prints=$("#prints"),gifts=$("#gifts"),
   decor=$("#decor"),weather=$("#weather"),fullscreen=$("#screen"),fire=$("#fire"),
   frost=$("#frost"),halo=$("#halo"),ground=$("#ground");
-const tree=makeTree(dust),sky=createSky($("#air"),$("#sparks")),rand=stream(4815);
 let s,p=0,target=false,origin=[0,.5],picked=-1,pass=0;
 let clock=0,floatTime=0,last=0,frameId=0,snowOn=true;
+let dust=$("#dust");
+const tree=makeTree(dust,replacement=>{
+  dust=replacement;
+  if(s)wake();
+});
+function makeSky(){
+ const air=$("#air"),sparks=$("#sparks");
+ try{
+   if(air.getContext("2d")&&sparks.getContext("2d"))return createSky(air,sparks);
+ }catch{}
+ // An iOS canvas allocation limit must not block the album or greeting.
+ const noop=()=>{};
+ return {draw:noop,fire:noop,burst:noop,reset:noop,show:noop,trace:noop};
+}
+const sky=makeSky(),rand=stream(4815);
 let rotation=-.047,speed=0,lag=0,hold=0,paused=reduced,drag=null,suppress=0;
 let pointerX=0,pointerY=0,viewX=0,viewY=0,sparkStamp=0;
 const px=x=>x+"px";
@@ -356,7 +370,9 @@ function frame(ms){
  if((!reduced||!paused)&&!(viewer.open||wish.open))wake();
 }
 document.addEventListener("visibilitychange",()=>{last=0;if(!document.hidden)wake()});
-motion.addEventListener("change",()=>{paused=reduced=motion.matches;speed=0;describeMotion();wake()});
+function motionChanged(){paused=reduced=motion.matches;speed=0;describeMotion();wake()}
+if(motion.addEventListener)motion.addEventListener("change",motionChanged);
+else if(motion.addListener)motion.addListener(motionChanged);
 window.addEventListener("resize",layout);
 window.addEventListener("keydown",e=>{
  if(viewer.open||wish.open||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -371,4 +387,5 @@ window.addEventListener("keydown",e=>{
 });
 prints.setAttribute("aria-hidden","true");
 describeMotion();layout();
+document.documentElement.dataset.ready="true";
 })();

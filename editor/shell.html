@@ -10,9 +10,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%233852ac' width='32' height='32' rx='8'/%3E%3Cpath fill='white' d='M16 2Q16 16 30 16Q16 16 16 30Q16 16 2 16Q16 16 16 2Z'/%3E%3C/svg%3E">
 <style>/*__CSS__*/</style>
 </head>
-<body>
+<body class="starting">
 <!--__ICONS__-->
-<header class="top">
+<header class="top" inert>
  <div class="logo"><svg aria-hidden="true" class="mark" viewBox="0 0 44 44"><defs><linearGradient id="blue" x2=".7" y2="1"><stop stop-color="#698eff"/><stop offset="1" stop-color="#2544ad"/></linearGradient></defs>
  <rect width="44" height="44" rx="13" fill="url(#blue)"/>
  <path d="M20 5Q21 22 37 23Q21 24 20 40Q19 24 3 23Q19 22 20 5Z" fill="#fff"/>
@@ -22,24 +22,45 @@
  <div class="actions">
   <button id="import" title="打开草稿或成品网页" aria-label="打开作品"><svg><use href="#i-folder"/></svg><span>打开作品</span></button>
   <button id="save" class="outline" title="将可编辑的草稿保存为文件" aria-label="保存草稿"><svg><use href="#i-save"/></svg><span>保存草稿</span></button>
-  <button class="primary" id="send"><svg><use href="#i-send"/></svg>导出分享</button>
+  <button class="primary" id="send" disabled><svg><use href="#i-send"/></svg>导出分享</button>
  </div>
 </header>
 <main class="workspace">
  <section class="preview" aria-label="实时预览">
-  <div class="previewbar">
+  <div class="previewbar" inert>
    <div class="live"><b></b>实时预览</div>
    <div class="seg" aria-label="预览尺寸">
-    <button id="desktop" aria-pressed="true" title="电脑预览" aria-label="电脑预览"><svg><use href="#i-desktop"/></svg></button>
+    <button id="desktop" aria-pressed="false" title="电脑预览" aria-label="电脑预览"><svg><use href="#i-desktop"/></svg></button>
     <button id="phone" aria-pressed="false" title="手机预览" aria-label="手机预览"><svg><use href="#i-phone"/></svg></button>
    </div>
    <div class="viewactions"><button id="redo" title="重新播放" aria-label="重新播放"><svg><use href="#i-refresh"/></svg></button>
    <button id="expand" title="大屏预览" aria-label="大屏预览"><svg><use href="#i-expand"/></svg></button></div>
   </div>
-  <div class="canvas" id="canvas"><div id="screen"><iframe id="stage" title="圣诞树预览" allow="fullscreen" allowfullscreen></iframe></div></div>
+  <div class="canvas" id="canvas">
+   <div id="screen"><iframe id="stage" title="圣诞树预览" allow="fullscreen" allowfullscreen></iframe></div>
+   <div id="startup" role="status">
+    <div class="light" aria-hidden="true">✦</div>
+    <span id="startupText">正在点亮星光…</span>
+    <a id="retry" href="" hidden>重新加载</a>
+    <noscript>请在启用 JavaScript 的 Safari 或其他浏览器中打开。</noscript>
+   </div>
+  </div>
+  <script>
+  (function(){
+    var mobile=window.innerWidth<=840;
+    document.getElementById(mobile?"phone":"desktop").setAttribute("aria-pressed","true");
+    var retry=document.getElementById("retry");
+    retry.href=location.href;
+    window.startupTimer=setTimeout(function(){
+      document.getElementById("startupText").textContent=document.body.classList.contains("starting")
+        ?"加载较慢，请检查网络连接":"预览加载较慢，可以先编辑并保存草稿";
+      retry.hidden=false;
+    },8000);
+  })();
+  </script>
   <div class="previewfoot"><span><svg><use href="#i-mouse"/></svg><span id="verb">拖动旋转圣诞树，轻点展开照片</span></span><span id="status" role="status"></span></div>
  </section>
- <section class="panel" aria-label="编辑内容">
+ <section class="panel" aria-label="编辑内容" inert>
   <div class="tabs"><button id="mediaTab" aria-pressed="true" aria-controls="mediaPanel"><svg><use href="#i-image"/></svg>照片与视频</button>
   <button id="cardTab" aria-pressed="false" aria-controls="cardPanel"><svg><use href="#i-mail"/></svg>贺卡与文案</button></div>
   <div class="panelbody">
@@ -58,12 +79,12 @@
       <strong id="addLabel">选择照片或视频</strong>
       <small id="addNote">支持多选，也可以拖到这里</small>
     </button>
-    <p id="formats" class="muted">每项最多 30 MB，支持常见图片、MP4 和 WebM。</p>
+    <p id="formats" class="muted">每项最多 30 MB，支持常见图片、MP4 和 WebM。HEIC 照片需要浏览器支持。</p>
     <div class="notice" id="demoNote"><svg><use href="#i-stars"/></svg><div><strong>正在使用示例插画</strong><p>添加自己的照片时，示例会一起移除。也可以选中一张，单独替换。</p></div></div>
     <div class="notice" id="localNote" hidden><svg><use href="#i-shield"/></svg><div><strong>只在本机处理</strong><p>素材不会上传。拖动缩略图可以排序，成品会保留完整画面。</p></div></div>
    </section>
    <section id="cardPanel" hidden>
-    <div class="caption"><h2>写一张贺卡</h2><button id="viewCard" class="link"><svg><use href="#i-eye"/></svg>预览贺卡</button></div>
+    <div class="caption"><h2>写一张贺卡</h2><button id="viewCard" class="link" disabled><svg><use href="#i-eye"/></svg>预览贺卡</button></div>
     <label class="compact-name">作品名称<input id="compactName" maxlength="28" autocomplete="off"></label>
     <div class="fieldrow"><label>首页短句<input id="intro" maxlength="20" placeholder="首页标题下的一句话"></label><label>年份<input type="number" id="year" min="1900" max="2199" step="1" inputmode="numeric"></label></div>
     <label>贺卡标题<input id="heading" maxlength="32" placeholder="Merry Christmas"></label>
@@ -82,7 +103,7 @@
   <div class="panelfoot"><button class="link" id="reset"><svg><use href="#i-refresh"/></svg>恢复示例</button><button class="link" id="help"><svg><use href="#i-help"/></svg>使用说明</button></div>
  </section>
 </main>
-<input type="file" id="picker" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,video/mp4,video/webm,.mp4,.webm" multiple hidden>
+<input type="file" id="picker" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/heic,image/heif,.heic,.heif,video/mp4,video/webm,.mp4,.webm" multiple hidden>
 <input type="file" id="openFile" accept=".json,.html,.htm,application/json,text/html" hidden>
 <dialog id="export" aria-labelledby="exportTitle">
  <button class="close" aria-label="关闭"><svg><use href="#i-x"/></svg></button>
@@ -112,7 +133,9 @@
 <dialog id="confirm" aria-labelledby="confirmTitle"><h2 id="confirmTitle"></h2><p id="confirmText"></p><div class="dialogactions"><button class="outline" id="cancel">取消</button><button class="primary" id="accept">继续</button></div></dialog>
 <div id="toast" role="status" hidden></div>
 <div id="working" hidden><div><i></i><span id="workingText">正在准备</span></div></div>
-<script type="application/json" id="resources">__STAR_RESOURCES__</script>
+<script type="application/json" id="samples">__STAR_DEMO__</script>
 <!--__CODE__-->
+<script type="application/json" id="resources">__STAR_RESOURCES__</script>
+<script>StarProject.attachViewer();</script>
 </body>
 </html>

@@ -5,7 +5,14 @@
   const fields=Object.keys(editor.limits);
   const isNarrow=()=>matchMedia("(max-width:840px)").matches;
   let project=editor.example(),index=0,replaceAt=-1,dragFrom=-1,phone=isNarrow(),pendingCard=false;
-  let busy=false,saveTimer,toastTimer,exportFile,revision=0,changed=false,autoOK=true;
+  let busy=false,saveTimer,toastTimer,exportFile,exportSource,revision=0,changed=false,autoOK=true;
+  let controlsReady=false,viewerReady=false,protectDraft=false;
+  $("retry").onclick=async e=>{
+    if(!changed&&!busy)return;
+    e.preventDefault();
+    if(busy){notify("请等素材处理完成后再重新加载");return}
+    if(await ask("重新加载编辑器？","最近的修改可能还没有保存。请先点「保存草稿」下载文件。","重新加载"))location.reload();
+  };
   function notify(text){
     clearTimeout(toastTimer);
     $("toast").textContent=text;
@@ -55,7 +62,7 @@
   }
 
   async function saveLocal(token){
-    if(!changed||token!==revision)return;
+    if(protectDraft||!changed||token!==revision)return;
     clearTimeout(saveTimer);
     try{
       await editor.draft("put",project);
@@ -70,6 +77,7 @@
   }
   function dirty(){
     clearTimeout(saveTimer);revision++;changed=true;
+    if(protectDraft){setStatus("请手动保存草稿");return}
     setStatus("正在保存…");
     const token=revision;
     saveTimer=setTimeout(()=>saveLocal(token),520);
@@ -98,7 +106,8 @@
     $("desktop").setAttribute("aria-pressed",String(!phone));
     $("phone").setAttribute("aria-pressed",String(phone));
   }
-  new ResizeObserver(sizePreview).observe(canvas);
+  if(window.ResizeObserver)new ResizeObserver(sizePreview).observe(canvas);
+  else window.addEventListener("resize",sizePreview);
   $("desktop").onclick=()=>{phone=false;sizePreview()};
   $("phone").onclick=()=>{phone=true;sizePreview()};
   function expand(){
@@ -116,7 +125,28 @@
       e.preventDefault();$("save").click();
     }
   });
-  function preview(){pendingCard=false;stage.srcdoc=editor.html(project)}
+  function preview(){
+    if(!viewerReady||!controlsReady)return;
+    pendingCard=false;
+    clearTimeout(window.startupTimer);
+    $("startupText").textContent="正在点亮星光…";
+    $("retry").hidden=true;
+    window.startupTimer=setTimeout(()=>{
+      $("startup").hidden=false;
+      $("startupText").textContent="预览暂时无法显示，仍可保存草稿";
+      $("retry").hidden=false;
+      $("retry").textContent="重新预览";
+      $("retry").onclick=e=>{e.preventDefault();preview()};
+    },7500);
+    stage.previewProject={...project,items:project.items.slice(),letter:{...project.letter}};
+    stage.srcdoc=editor.html();
+  }
+  document.addEventListener("viewerready",()=>{
+    viewerReady=true;
+    $("send").disabled=$("viewCard").disabled=false;
+    document.querySelector(".previewbar").inert=false;
+    preview();
+  },{once:true});
   function showCard(){
     const doc=stage.contentDocument;
     if(!doc?.querySelector("#wish")){pendingCard=true;return}
@@ -130,6 +160,9 @@
     if(isNarrow())document.querySelector(".preview").scrollIntoView({block:"center",behavior:"smooth"});
   }
   stage.onload=()=>{
+    if(stage.contentDocument?.documentElement.dataset.ready!=="true")return;
+    clearTimeout(window.startupTimer);
+    $("startup").hidden=true;
     stage.contentWindow.updateLetter?.(project.letter);
     stage.contentWindow.addEventListener("keydown",e=>{
       if(e.key==="Escape"&&document.body.classList.contains("enlarged")&&!stage.contentDocument.querySelector("dialog[open]"))expand();
@@ -282,7 +315,7 @@
     if(!await ask("恢复示例作品？","这将清除本机暂存的作品。需要保留时，请先下载草稿。","恢复示例"))return;
     clearTimeout(saveTimer);revision++;changed=false;
     project=editor.example();render();
-    try{await editor.draft("delete");setStatus("已恢复示例")}
+    try{await editor.draft("delete");protectDraft=false;autoOK=true;setStatus("已恢复示例")}
     catch{setStatus("本机存储不可用")}
   };
   $("import").onclick=()=>{$("openFile").value="";$("openFile").click()};
@@ -305,14 +338,14 @@
     if(!project.letter.when&&![project.letter.heading,project.letter.message,project.letter.sign].some(s=>s.trim())){
       tab(true);notify("请填写贺卡标题、祝福或落款。");return;
     }
-    const html=editor.html(project);
-    exportFile=new File([html],fileName()+".html",{type:"text/html"});
+    exportSource=editor.html(project);
+    exportFile=new File([exportSource],fileName()+".html",{type:"text/html"});
     $("fileName").textContent=exportFile.name;
     const n=project.items.length,v=project.items.filter(it=>it.duration).length;
     $("fileSize").textContent=(exportFile.size/1048576).toFixed(1)+" MB · "+(n-v)+" 张照片 · "+v+" 段视频";
     $("share").hidden=true;
     try{$("share").hidden=!(navigator.share&&navigator.canShare?.({files:[exportFile]}))}catch{}
-    $("sendNote").textContent="收件人保存文件后，用浏览器打开。部分聊天应用的预览无法播放动画。";
+    $("sendNote").textContent="请用浏览器打开成品。iPhone 文件预览和部分聊天应用无法播放动画，建议分享已发布的网页链接。";
     $("export").querySelector("details").open=false;
     $("export").showModal();
   };
@@ -324,12 +357,11 @@
     try{await navigator.share({files:[exportFile],title:project.letter.name})}
     catch(e){if(e.name!=="AbortError")$("sendNote").textContent="此设备未能直接分享，请下载成品网页后作为文件发送。"}
   };
-  $("zip").onclick=async()=>{
-    const file=exportFile;
-    try{download(editor.website(await file.text()),file.name.slice(0,-5)+".zip")}
+  $("zip").onclick=()=>{
+    try{download(editor.website(exportSource),exportFile.name.slice(0,-5)+".zip")}
     catch(e){$("sendNote").textContent=e.message}
   };
-  $("export").onclose=()=>{exportFile=null};
+  $("export").onclose=()=>{exportFile=exportSource=null};
   $("help").onclick=()=>$("guide").showModal();
   for(const dialog of document.querySelectorAll("dialog")){
     dialog.querySelectorAll("button.close,button.closeGuide").forEach(button=>button.onclick=()=>dialog.close());
@@ -339,12 +371,28 @@
       if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();
     });
   }
-  work("点亮星光…",async()=>{
+  // A suspended Safari storage request must never lock the entire editor.
+  // If recovery times out, leave the old snapshot alone for this session.
+  async function start(){
+    let timer;
     try{
-      const local=await editor.draft("get");
+      const timeout=new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Error("storage timeout")),1500);
+      });
+      const local=await Promise.race([editor.draft("get"),timeout]);
       if(local)project=local;
       setStatus(local?"已恢复本机草稿":"素材仅在本机处理");
-    }catch{autoOK=false;setStatus("请手动保存草稿")}
+    }catch{
+      protectDraft=true;autoOK=false;
+      setStatus("请手动保存草稿");
+      notify("本机草稿暂时无法读取，编辑后请点「保存草稿」");
+    }finally{clearTimeout(timer)}
+    controlsReady=true;
+    document.body.classList.remove("starting");
+    document.querySelector(".top").inert=false;
+    document.querySelector(".panel").inert=false;
+    if(!viewerReady&&$("retry").hidden)$("startupText").textContent="正在加载预览，可以先编辑照片和贺卡";
     render();
-  });
+  }
+  start();
 })();
